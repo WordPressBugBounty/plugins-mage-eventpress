@@ -356,10 +356,10 @@
 			 * @param int $event_id Event post ID.
 			 * @return string[]
 			 */
-			public static function get_bookable_days( $event_id ) {
+			public static function get_bookable_days( $event_id, $fresh = false ) {
 				static $cache = [];
 				$event_id = (int) $event_id;
-				if ( ! isset( $cache[ $event_id ] ) ) {
+				if ( $fresh || ! isset( $cache[ $event_id ] ) ) {
 					$days = [];
 					foreach ( (array) self::get_dates( $event_id ) as $entry ) {
 						$value = is_array( $entry ) ? ( isset( $entry['time'] ) ? $entry['time'] : ( isset( $entry['date'] ) ? $entry['date'] : '' ) ) : $entry;
@@ -385,9 +385,10 @@
 			 *
 			 * @param int    $event_id Event post ID.
 			 * @param string $date     Posted date.
+			 * @param bool   $fresh    Bypass static cache when true.
 			 * @return string|null
 			 */
-			public static function canonical_booking_date( $event_id, $date ) {
+			public static function canonical_booking_date( $event_id, $date, $fresh = false ) {
 				$date = trim( str_replace( 'T', ' ', is_scalar( $date ) ? (string) $date : '' ) );
 				if ( '' === $date ) {
 					return '';
@@ -397,7 +398,7 @@
 					return null;
 				}
 				$day = date( 'Y-m-d', $time );
-				if ( ! in_array( $day, self::get_bookable_days( $event_id ), true ) ) {
+				if ( ! in_array( $day, self::get_bookable_days( $event_id, $fresh ), true ) ) {
 					return null;
 				}
 				if ( ! preg_match( '/\d{1,2}:\d{2}/', $date ) ) {
@@ -406,7 +407,7 @@
 				// A start time the day does not have would count its seats on its own. Midnight
 				// stays allowed: a date-only link resolves to the day's first start later.
 				$hm     = date( 'H:i', $time );
-				$starts = self::get_start_times_of_day( $event_id, $day );
+				$starts = self::get_start_times_of_day( $event_id, $day, $fresh );
 				if ( '00:00' !== $hm && $starts && ! in_array( $hm, $starts, true ) ) {
 					return null;
 				}
@@ -417,12 +418,13 @@
 			 *
 			 * @param int    $event_id Event post ID.
 			 * @param string $day      Y-m-d.
+			 * @param bool   $fresh    Bypass static cache when true.
 			 * @return string[] Empty when the event lists no time for that day.
 			 */
-			public static function get_start_times_of_day( $event_id, $day ) {
+			public static function get_start_times_of_day( $event_id, $day, $fresh = false ) {
 				static $cache = [];
 				$key = (int) $event_id . '|' . $day;
-				if ( isset( $cache[ $key ] ) ) {
+				if ( ! $fresh && isset( $cache[ $key ] ) ) {
 					return $cache[ $key ];
 				}
 				$starts = [];
@@ -1198,14 +1200,22 @@
 						}else{
 							$more_dates = MPWEM_Global_Function::get_post_info( $event_id, 'mep_event_more_date', [] );
 							if(is_array($more_dates) && count($more_dates) > 0){
-								$last_date=end( $more_dates );
-								$more_start_date      = is_array($last_date) && array_key_exists( 'event_more_start_date', $last_date ) ? $last_date['event_more_start_date'] : '';
-								$more_start_time      = is_array($last_date) && array_key_exists( 'event_more_start_time', $last_date ) ? $last_date['event_more_start_time'] : '';
-								$more_start_date_time = $more_start_time ? $more_start_date . ' ' . $more_start_time : $more_start_date;
-								$more_end_date        = is_array($last_date) && array_key_exists( 'event_more_end_date', $last_date ) ? $last_date['event_more_end_date'] : '';
-								$more_end_time        = is_array($last_date) && array_key_exists( 'event_more_end_time', $last_date ) ? $last_date['event_more_end_time'] : '';
-								$more_end_date_time   = $more_end_time ? $more_end_date . ' ' . $more_end_time : $more_end_date;
-								if ( $start_date_time && $more_end_date_time && strtotime( $more_end_date_time ) > $now ) {
+								$latest_end_ts = 0;
+								$more_end_date_time = '';
+								foreach ( $more_dates as $more_row ) {
+									if ( ! is_array( $more_row ) ) {
+										continue;
+									}
+									$row_end_date = array_key_exists( 'event_more_end_date', $more_row ) ? $more_row['event_more_end_date'] : '';
+									$row_end_time = array_key_exists( 'event_more_end_time', $more_row ) ? $more_row['event_more_end_time'] : '';
+									$row_end_dt   = $row_end_time ? $row_end_date . ' ' . $row_end_time : $row_end_date;
+									$row_end_ts   = $row_end_dt ? strtotime( $row_end_dt ) : false;
+									if ( $row_end_ts && $row_end_ts > $latest_end_ts ) {
+										$latest_end_ts      = $row_end_ts;
+										$more_end_date_time = $row_end_dt;
+									}
+								}
+								if ( $start_date_time && $more_end_date_time && $latest_end_ts > $now ) {
 									$all_dates[ $count ]['time'] = $start_date_time;
 									$all_dates[ $count ]['end']  = $more_end_date_time;
 									// 'end' spans to the last date (whole-course summary); keep this row's own end

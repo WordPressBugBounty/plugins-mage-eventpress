@@ -5455,8 +5455,14 @@
             $displaySidebar.append($displaySidebarStack);
         }
 
+        // Translated text from PHP (mpwemEventEdit.advanced); the English below is the fallback.
+        const advancedStrings = getConfig().advanced || {};
+        const sectionStrings = advancedStrings.sections || {};
+        const guideStrings = advancedStrings.guide || {};
+
         const sections = [
             {
+                key: 'template',
                 mount: '#mpwem_wizard_template_mount',
                 className: 'mpwem-display-section--template',
                 title: 'Page Template',
@@ -5464,6 +5470,7 @@
                 icon: 'dashicons-layout'
             },
             {
+                key: 'attendee_form',
                 mount: '#mpwem_wizard_attendee_form_mount',
                 className: 'mpwem-display-section--attendee-form',
                 title: 'Attendee Form',
@@ -5471,6 +5478,7 @@
                 icon: 'dashicons-id'
             },
             {
+                key: 'terms',
                 mount: '#mpwem_wizard_terms_mount',
                 className: 'mpwem-display-section--terms',
                 title: 'Terms & Conditions',
@@ -5478,6 +5486,7 @@
                 icon: 'dashicons-media-text'
             },
             {
+                key: 'faq',
                 mount: '#mpwem_wizard_faq_mount',
                 className: 'mpwem-display-section--faq',
                 title: 'FAQs',
@@ -5485,6 +5494,7 @@
                 icon: 'dashicons-editor-help'
             },
             {
+                key: 'timeline',
                 mount: '#mpwem_wizard_timeline_mount',
                 className: 'mpwem-display-section--timeline',
                 title: 'Timeline',
@@ -5492,6 +5502,7 @@
                 icon: 'dashicons-clock'
             },
             {
+                key: 'related',
                 mount: '#mpwem_wizard_related_mount',
                 className: 'mpwem-display-section--related',
                 title: 'Related Events',
@@ -5499,6 +5510,7 @@
                 icon: 'dashicons-networking'
             },
             {
+                key: 'email',
                 mount: '#mpwem_wizard_email_mount',
                 className: 'mpwem-display-section--email',
                 title: 'Email Message',
@@ -5506,6 +5518,7 @@
                 icon: 'dashicons-email-alt'
             },
             {
+                key: 'email_reminder',
                 mount: '#mpwem_wizard_email_reminder_mount',
                 className: 'mpwem-display-section--email-reminder',
                 title: 'Email Reminder',
@@ -5513,6 +5526,7 @@
                 icon: 'dashicons-clock'
             },
             {
+                key: 'pdf_custom_text',
                 mount: '#mpwem_wizard_pdf_custom_text_mount',
                 className: 'mpwem-display-section--pdf-custom-text',
                 title: 'PDF Custom Text',
@@ -5520,6 +5534,7 @@
                 icon: 'dashicons-media-document'
             },
             {
+                key: 'seo',
                 mount: '#mpwem_wizard_seo_mount',
                 className: 'mpwem-display-section--seo',
                 title: 'SEO & Schema',
@@ -5527,6 +5542,7 @@
                 icon: 'dashicons-chart-bar'
             },
             {
+                key: 'deposit',
                 mount: '#mpwem_wizard_deposit_mount',
                 className: 'mpwem-display-section--deposit',
                 title: 'Deposit / Partial Payment',
@@ -5534,6 +5550,7 @@
                 icon: 'dashicons-money-alt'
             },
             {
+                key: 'settings',
                 mount: '#mpwem_wizard_settings_mount',
                 className: 'mpwem-display-section--settings',
                 title: 'Access & Settings',
@@ -5553,8 +5570,8 @@
                     .append($('<span class="dashicons"></span>').addClass(section.icon || 'dashicons-admin-generic'));
                 const $headMain = $('<div class="mpwem-display-section__head-main"></div>')
                     .append($badge)
-                    .append($('<h3></h3>').text(section.title))
-                    .append($('<p></p>').text(section.desc));
+                    .append($('<h3></h3>').text((sectionStrings[section.key] || {}).title || section.title))
+                    .append($('<p></p>').text((sectionStrings[section.key] || {}).desc || section.desc));
                 $mount.prepend(
                     $('<div class="mpwem-display-section__head"></div>').append($headMain)
                 );
@@ -5591,7 +5608,7 @@
 
                 if ($head.length && !$head.find('.mpwem-display-toggle-wrap').length) {
                     $head.append(
-                        $('<label class="mpwem-switch-wrap mpwem-display-toggle-wrap" aria-label="Toggle section"></label>')
+                        $('<label class="mpwem-switch-wrap mpwem-display-toggle-wrap"></label>').attr('aria-label', advancedStrings.toggleSection || 'Toggle section')
                             .append('<input type="checkbox" class="mpwem-switch-input mpwem-display-toggle" />')
                             .append('<span class="mpwem-switch-slider"></span>')
                     );
@@ -6040,16 +6057,25 @@
             const $body = $(this);
             if ($body.find('.mpwem-display-guide').length) return;
 
-            $body.append(
-                $('<div class="mpwem-display-guide"></div>')
-                    .append($('<span></span>').append($('<strong></strong>').text('Template')).append($('<small></small>').text('Choose the event page design first. This controls the visitor-facing layout.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('FAQs')).append($('<small></small>').text('Enable this when buyers may ask common questions before booking.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('Timeline')).append($('<small></small>').text('Use this for agenda items, session flow, or key moments during the event.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('Related Events')).append($('<small></small>').text('Show similar or upcoming events when you want to cross-promote more listings.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('Email Message')).append($('<small></small>').text('Edit the attendee confirmation message and insert dynamic tags where needed.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('PDF Custom Text')).append($('<small></small>').text('Use this when Event Pro is active and you want custom copy printed on PDF tickets.')))
-                    .append($('<span></span>').append($('<strong></strong>').text('SEO & Schema')).append($('<small></small>').text('Complete this only when search result presentation and structured data matter.')))
-            );
+            const guide = [
+                { key: 'template', title: 'Template', desc: 'Choose the event page design first. This controls the visitor-facing layout.' },
+                { key: 'faq', title: 'FAQs', desc: 'Enable this when buyers may ask common questions before booking.' },
+                { key: 'timeline', title: 'Timeline', desc: 'Use this for agenda items, session flow, or key moments during the event.' },
+                { key: 'related', title: 'Related Events', desc: 'Show similar or upcoming events when you want to cross-promote more listings.' },
+                { key: 'email', title: 'Email Message', desc: 'Edit the attendee confirmation message and insert dynamic tags where needed.' },
+                { key: 'pdf_custom_text', title: 'PDF Custom Text', desc: 'Use this when Event Pro is active and you want custom copy printed on PDF tickets.' },
+                { key: 'seo', title: 'SEO & Schema', desc: 'Complete this only when search result presentation and structured data matter.' }
+            ];
+            const $guide = $('<div class="mpwem-display-guide"></div>');
+            guide.forEach(function(item) {
+                const text = guideStrings[item.key] || {};
+                $guide.append(
+                    $('<span></span>')
+                        .append($('<strong></strong>').text(text.title || item.title))
+                        .append($('<small></small>').text(text.desc || item.desc))
+                );
+            });
+            $body.append($guide);
         });
     }
 
@@ -7014,25 +7040,33 @@
         return new Date(now.getFullYear(), now.getMonth(), now.getDate());
     }
 
+    function shouldHideOldDate() {
+        if (typeof mpwemEventEdit !== 'undefined' && mpwemEventEdit && typeof mpwemEventEdit.hide_old_date === 'string') {
+            return mpwemEventEdit.hide_old_date !== 'no';
+        }
+        return true;
+    }
+
     function syncRepeatedDateConstraints($scope) {
         const $context = $scope && $scope.length ? $scope : $('.mpwem-event-wizard').first();
         const $repeatSection = $context.find('[data-collapse="#mep_everyday_event"]').first();
         if (!$repeatSection.length) return;
 
-        const today = getTodayDateOnly();
+        const hideOldDate = shouldHideOldDate();
+        const minFloor = hideOldDate ? getTodayDateOnly() : null;
         const $startLabel = $repeatSection.find('input[name="event_start_date_everyday"]').first().closest('label');
         const $endLabel = $repeatSection.find('input[name="event_end_date_everyday"]').first().closest('label');
         const $startInput = $startLabel.find('.mpwem-date-input, input.formControl').first();
         const $endInput = $endLabel.find('.mpwem-date-input, input.formControl').first();
         const startValue = ($startLabel.find('input[name="event_start_date_everyday"]').first().val() || '').toString().trim();
         const startDate = parseIsoDate(startValue);
-        const endMinDate = startDate && startDate > today ? startDate : today;
+        const endMinDate = startDate && (!minFloor || startDate > minFloor) ? startDate : minFloor;
 
         if ($startInput.length) {
-            $startInput.data('mpwemMinDate', today);
+            $startInput.data('mpwemMinDate', minFloor);
             if ($.datepicker && $startInput.hasClass('hasDatepicker')) {
                 try {
-                    $startInput.datepicker('option', 'minDate', today);
+                    $startInput.datepicker('option', 'minDate', minFloor);
                 } catch (error) {
                     // Ignore incomplete legacy datepicker state.
                 }
@@ -7052,11 +7086,14 @@
     }
 
     function getDynamicDateMinDate($input) {
-        const today = getTodayDateOnly();
+        const hideOldDate = shouldHideOldDate();
+        const today = hideOldDate ? getTodayDateOnly() : null;
         const resolved = resolveDynamicDateMinDate($input, today);
-        // Whatever rule resolved the minimum (paired start/end, previous row,
-        // a captured legacy datepicker value, or none at all), past dates are
-        // never selectable - floor every result to today.
+        if (!hideOldDate) {
+            return resolved || null;
+        }
+        // When Hide Past Dates is enabled, floor every result to today while
+        // still allowing any future date regardless of other rows' dates.
         return resolved && resolved > today ? resolved : today;
     }
 
@@ -7072,8 +7109,15 @@
         const $hidden = $input.closest('label').find('input[type="hidden"]').first();
         const fieldName = ($hidden.attr('name') || $input.attr('name') || '').toString();
 
-        // Start-date fields cannot be earlier than today.
-        if (fieldName === 'event_start_date_everyday') {
+        // Start-date fields (main and "Add More Date" rows) are independent of
+        // other rows so admins can insert/edit dates earlier than existing ones.
+        if (
+            fieldName === 'event_start_date_everyday' ||
+            fieldName === 'event_start_date_normal' ||
+            fieldName === 'event_start_date' ||
+            fieldName === 'event_more_start_date_normal[]' ||
+            fieldName === 'event_more_start_date[]'
+        ) {
             return today;
         }
 
@@ -7100,37 +7144,9 @@
 
             const startDate = parseIsoDate(startValue);
             if (startDate) {
-                return pair.floorToday && startDate < today ? today : startDate;
+                return pair.floorToday && today && startDate < today ? today : startDate;
             }
             return pair.floorToday ? today : normalizeMinDate($proxyInput.data('mpwemMinDate'));
-        }
-
-        // "Add More Date" start fields: the minimum is the previous row's End
-        // date, so each additional schedule begins at/after the one above it
-        // (the first more-row starts from the main/top row's End date).
-        const moreStartPrevEnds = {
-            'event_more_start_date_normal[]': ['event_end_date_normal', 'event_more_end_date_normal[]'],
-            'event_more_start_date[]':        ['event_end_date', 'event_more_end_date[]']
-        };
-        const prevEndNames = moreStartPrevEnds[fieldName];
-        if (prevEndNames) {
-            const $prevRow = $input.closest('tr').prevAll('tr').filter(function() {
-                return $(this).closest('.mpwem_hidden_content').length === 0;
-            }).first();
-
-            if ($prevRow.length) {
-                let prevEndValue = '';
-                prevEndNames.forEach(function(name) {
-                    if (prevEndValue) return;
-                    const v = ($prevRow.find('input[name="' + name + '"]').first().val() || '').toString().trim();
-                    if (v) prevEndValue = v;
-                });
-                const prevEnd = parseIsoDate(prevEndValue);
-                if (prevEnd) {
-                    return prevEnd;
-                }
-            }
-            return normalizeMinDate($proxyInput.data('mpwemMinDate'));
         }
 
         return normalizeMinDate($proxyInput.data('mpwemMinDate'));
@@ -8798,6 +8814,10 @@
 
         if (window.tinymce && typeof window.tinymce.triggerSave === 'function') {
             window.tinymce.triggerSave();
+        }
+
+        if (typeof window.mepFbEventBuilderSync === 'function') {
+            window.mepFbEventBuilderSync();
         }
 
         $('#mpwem_post_status_action').val('');

@@ -3,7 +3,7 @@
 	 * Plugin Name: Event Booking Manager for WooCommerce
 	 * Plugin URI: http://mage-people.com
 	 * Description: A Complete Event Solution for WordPress by MagePeople..
-	 * Version: 5.7.16
+	 * Version: 5.7.17
 	 * Author: MagePeople Team
 	 * Author URI: http://www.mage-people.com/
 	 * Text Domain: mage-eventpress
@@ -17,7 +17,7 @@
 	require_once __DIR__ . '/vendor/appneck/wordpress-sdk/appneck-wordpress-sdk/appneck-sdk.php';
 	appneck_sdk_load_latest();
 
-	$GLOBALS['my_plugin_sdk'] = \Appneck\Sdk\Sdk::bootstrap(
+	$GLOBALS['mage_eventpress_appneck_sdk'] = \Appneck\Sdk\Sdk::bootstrap(
 		'pk_kPwWvzEZBtD3hCWNQtOFMdcIPEnXcxyA',  // your API key
 		'sk_pW81mYkN7UbGmF7sw7fMxMp0WdTajG2wa5OcpAOViNTYUqBN', // your product secret
 		'https://appneck.com',                  // the Appneck server URL
@@ -32,7 +32,7 @@
 		define('MPWEM_PLUGIN_URL', plugins_url() . '/' . plugin_basename(dirname(__FILE__)));
 	}
 	if (!defined('MPWEM_PLUGIN_VERSION')) {
-		define('MPWEM_PLUGIN_VERSION', '5.7.16');
+		define('MPWEM_PLUGIN_VERSION', '5.7.17');
 	}
 
 	// Legacy Appsero tracking opt-in -> Appneck consent (so old opt-ins are not asked twice).

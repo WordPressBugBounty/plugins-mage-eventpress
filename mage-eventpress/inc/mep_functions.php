@@ -1304,6 +1304,31 @@ if ( ! function_exists( 'mep_add_show_sku_post_id_in_event_list_dashboard' ) ) {
 			return str_replace( 'T', ' ', $date );
 		}
 	}
+	if ( ! function_exists( 'mep_event_date_query_value' ) ) {
+		/**
+		 * The value to LIKE-match against ea_event_date when counting bookings.
+		 *
+		 * Bookings store 'Y-m-d H:i' (or 'Y-m-d'), but some callers pass the
+		 * event_start_datetime meta, which carries seconds ('Y-m-d H:i:s'). As a
+		 * substring that never matches a stored 'Y-m-d H:i', so a full event counted
+		 * 0 sold and the event list showed it as available. Only the seconds are
+		 * dropped: a date-only value still matches the whole day, and anything that
+		 * is not a full date-time is returned as it was.
+		 *
+		 * @param mixed $date Date as passed by the caller.
+		 * @return mixed
+		 */
+		function mep_event_date_query_value( $date ) {
+			if ( ! is_string( $date ) ) {
+				return $date;
+			}
+			$normalized = mep_normalize_event_date_value( $date );
+			if ( preg_match( '/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):\d{2}$/', $normalized, $match ) ) {
+				return $match[1];
+			}
+			return $date;
+		}
+	}
 	if ( ! function_exists( 'mep_get_ticket_price_by_event' ) ) {
 		function mep_get_ticket_price_by_event( $event, $type, $default_price = 0 ) {
 			$ticket_type = get_post_meta( $event, 'mep_event_ticket_type', true );
@@ -2920,7 +2945,7 @@ if ( ! function_exists( 'mep_add_show_sku_post_id_in_event_list_dashboard' ) ) {
 			) : '';
 			$date_filter = ! empty( $date ) ? array(
 				'key'     => 'ea_event_date',
-				'value'   => $date,
+				'value'   => mep_event_date_query_value( $date ),
 				'compare' => 'LIKE'
 			) : '';
 			$args        = array(
@@ -3280,9 +3305,10 @@ if ( ! function_exists( 'mep_add_show_sku_post_id_in_event_list_dashboard' ) ) {
 		$now          = date_i18n( $date_format, strtotime( current_time( 'Y-m-d' ) ) );
 		$hidden_end_date  = $end_date ? date( 'Y-m-d', strtotime( $end_date ) ) : '';
 		$visible_end_date = $end_date ? date_i18n( $date_format, strtotime( $end_date ) ) : '';
-		$start_year  = date( 'Y', strtotime( $start_date ) );
-		$start_month = ( date( 'n', strtotime( $start_date ) ) - 1 );
-		$start_day   = date( 'j', strtotime( $start_date ) );
+		$min_end_base = $start_date ? $start_date : current_time( 'Y-m-d' );
+		$start_year  = date( 'Y', strtotime( $min_end_base ) );
+		$start_month = ( date( 'n', strtotime( $min_end_base ) ) - 1 );
+		$start_day   = date( 'j', strtotime( $min_end_base ) );
 		?>
         <label>
             <input type="hidden" name="event_end_date_normal" value="<?php echo esc_attr( $hidden_end_date ); ?>"/>
@@ -3322,9 +3348,10 @@ die();
 		$now          = date_i18n( $date_format, strtotime( current_time( 'Y-m-d' ) ) );
 		$hidden_end_date  = $end_date ? date( 'Y-m-d', strtotime( $end_date ) ) : '';
 		$visible_end_date = $end_date ? date_i18n( $date_format, strtotime( $end_date ) ) : '';
-		$start_year  = date( 'Y', strtotime( $start_date ) );
-		$start_month = ( date( 'n', strtotime( $start_date ) ) - 1 );
-		$start_day   = date( 'j', strtotime( $start_date ) );
+		$min_end_base = $start_date ? $start_date : current_time( 'Y-m-d' );
+		$start_year  = date( 'Y', strtotime( $min_end_base ) );
+		$start_month = ( date( 'n', strtotime( $min_end_base ) ) - 1 );
+		$start_day   = date( 'j', strtotime( $min_end_base ) );
 		?>
         <label>
             <input required type="hidden" name="event_end_date" value="<?php echo esc_attr( $hidden_end_date ); ?>"/>
@@ -3363,9 +3390,10 @@ die();
 		$now          = date_i18n( $date_format, strtotime( current_time( 'Y-m-d' ) ) );
 		$hidden_end_date  = $end_date ? date( 'Y-m-d', strtotime( $end_date ) ) : '';
 		$visible_end_date = $end_date ? date_i18n( $date_format, strtotime( $end_date ) ) : '';
-		$start_year  = date( 'Y', strtotime( $start_date ) );
-		$start_month = ( date( 'n', strtotime( $start_date ) ) - 1 );
-		$start_day   = date( 'j', strtotime( $start_date ) );
+		$min_end_base = $start_date ? $start_date : current_time( 'Y-m-d' );
+		$start_year  = date( 'Y', strtotime( $min_end_base ) );
+		$start_month = ( date( 'n', strtotime( $min_end_base ) ) - 1 );
+		$start_day   = date( 'j', strtotime( $min_end_base ) );
 		?>
         <label>
             <input type="hidden" name="event_end_date_everyday" value="<?php echo esc_attr( $hidden_end_date ); ?>"/>
@@ -3404,9 +3432,10 @@ die();
 		$now          = date_i18n( $date_format, strtotime( current_time( 'Y-m-d' ) ) );
 		$hidden_end_date  = $end_date ? date( 'Y-m-d', strtotime( $end_date ) ) : '';
 		$visible_end_date = $end_date ? date_i18n( $date_format, strtotime( $end_date ) ) : '';
-		$start_year  = date( 'Y', strtotime( $start_date ) );
-		$start_month = ( date( 'n', strtotime( $start_date ) ) - 1 );
-		$start_day   = date( 'j', strtotime( $start_date ) );
+		$min_end_base = $start_date ? $start_date : current_time( 'Y-m-d' );
+		$start_year  = date( 'Y', strtotime( $min_end_base ) );
+		$start_month = ( date( 'n', strtotime( $min_end_base ) ) - 1 );
+		$start_day   = date( 'j', strtotime( $min_end_base ) );
 		$id='event_more_end_date_normal_'.rand();
 		?>
         <label>
@@ -3447,9 +3476,10 @@ die();
 		$now          = date_i18n( $date_format, strtotime( current_time( 'Y-m-d' ) ) );
 		$hidden_end_date  = $end_date ? date( 'Y-m-d', strtotime( $end_date ) ) : '';
 		$visible_end_date = $end_date ? date_i18n( $date_format, strtotime( $end_date ) ) : '';
-		$start_year  = date( 'Y', strtotime( $start_date ) );
-		$start_month = ( date( 'n', strtotime( $start_date ) ) - 1 );
-		$start_day   = date( 'j', strtotime( $start_date ) );
+		$min_end_base = $start_date ? $start_date : current_time( 'Y-m-d' );
+		$start_year  = date( 'Y', strtotime( $min_end_base ) );
+		$start_month = ( date( 'n', strtotime( $min_end_base ) ) - 1 );
+		$start_day   = date( 'j', strtotime( $min_end_base ) );
 		$id='event_more_end_date_'.rand();
 		?>
         <label>
@@ -3823,6 +3853,118 @@ die();
 				return false;
 			}
 			return $redirect_url;
+		}
+	}
+	add_filter( 'register_post_type_args', 'mep_attendee_post_type_args', 10, 2 );
+	if ( ! function_exists( 'mep_attendee_post_type_args' ) ) {
+		/**
+		 * Attendees are personal data, whichever add-on registers their post type
+		 * (PRO, or the standalone Form Builder add-on, which registered it with
+		 * 'public' => true). A public post type is listed by WordPress and SEO-plugin
+		 * sitemaps, and attendee slugs are attendee names. The type is never public;
+		 * the admin screens (show_ui) and the ticket page that QR codes link to
+		 * (publicly_queryable, access-checked by its template) keep the value
+		 * 'public' used to give them.
+		 *
+		 * @param array  $args      Post type arguments.
+		 * @param string $post_type Post type key.
+		 * @return array
+		 */
+		function mep_attendee_post_type_args( $args, $post_type ) {
+			if ( 'mep_events_attendees' !== $post_type || ! is_array( $args ) ) {
+				return $args;
+			}
+			$was_public = ! empty( $args['public'] );
+			foreach ( array( 'show_ui', 'publicly_queryable' ) as $key ) {
+				if ( ! isset( $args[ $key ] ) ) {
+					$args[ $key ] = $was_public;
+				}
+			}
+			$args['public']              = false;
+			$args['show_in_nav_menus']   = false;
+			$args['exclude_from_search'] = true;
+			return $args;
+		}
+	}
+	add_action( 'pre_get_posts', 'mep_attendee_block_public_queries' );
+	if ( ! function_exists( 'mep_attendee_block_public_queries' ) ) {
+		/**
+		 * The only front-end view of an attendee is its ticket page, whose template
+		 * checks who is asking. Because the type is publicly queryable, the main
+		 * query also served attendee lists (?post_type=mep_events_attendees, with
+		 * paging and search), RSS feeds and embeds (/embed/, ?embed=true by id) to
+		 * anyone, and none of those go through that template. They list attendee
+		 * names, so they find nothing and answer 404.
+		 *
+		 * @param WP_Query $query Query being prepared.
+		 */
+		function mep_attendee_block_public_queries( $query ) {
+			if ( is_admin() || ! $query->is_main_query() ) {
+				return;
+			}
+			if ( ! in_array( 'mep_events_attendees', (array) $query->get( 'post_type' ), true ) ) {
+				return;
+			}
+			if ( $query->is_singular() && ! $query->is_embed() && ! $query->is_feed() && ! $query->is_trackback() ) {
+				return;
+			}
+			// 'p' wins over post__in in WP_Query, so clear it too (?p=ID&embed=true).
+			$query->set( 'p', 0 );
+			$query->set( 'post__in', array( 0 ) );
+			$query->set( 'mep_attendee_blocked', 1 );
+		}
+	}
+	add_filter( 'pre_handle_404', 'mep_attendee_blocked_query_404', 10, 2 );
+	if ( ! function_exists( 'mep_attendee_blocked_query_404' ) ) {
+		/**
+		 * Lists, searches and feeds that find nothing still answer 200; a refused
+		 * attendee query answers 404.
+		 *
+		 * @param bool     $preempt  Whether another callback already handled the 404.
+		 * @param WP_Query $wp_query Main query.
+		 * @return bool
+		 */
+		function mep_attendee_blocked_query_404( $preempt, $wp_query ) {
+			if ( $preempt || ! $wp_query instanceof WP_Query || ! $wp_query->get( 'mep_attendee_blocked' ) ) {
+				return $preempt;
+			}
+			$wp_query->set_404();
+			status_header( 404 );
+			nocache_headers();
+			return true;
+		}
+	}
+	add_filter( 'wp_insert_post_data', 'mep_attendee_neutral_slug', 10, 3 );
+	if ( ! function_exists( 'mep_attendee_neutral_slug' ) ) {
+		/**
+		 * Attendee posts are titled with the attendee's name, so WordPress made the
+		 * name the URL slug, and that URL is printed in every ticket's QR code. A new
+		 * attendee gets a random slug instead. Slugs already stored are kept, so QR
+		 * codes on tickets already sent keep working; a slug a caller passes is kept.
+		 *
+		 * @param array $data                Sanitized post data about to be saved.
+		 * @param array $postarr             Sanitized post array (with the stored post merged in on updates).
+		 * @param array|null $unsanitized_postarr Post array as passed by the caller (not passed before WP 5.4.1).
+		 * @return array
+		 */
+		function mep_attendee_neutral_slug( $data, $postarr, $unsanitized_postarr = null ) {
+			if ( ! isset( $data['post_type'] ) || 'mep_events_attendees' !== $data['post_type'] ) {
+				return $data;
+			}
+			if ( ! is_array( $unsanitized_postarr ) ) {
+				$unsanitized_postarr = (array) $postarr;
+			}
+			// WordPress gives drafts no slug until they are published; do the same.
+			if ( in_array( $data['post_status'], array( 'draft', 'pending', 'auto-draft' ), true ) ) {
+				return $data;
+			}
+			if ( isset( $unsanitized_postarr['post_name'] ) && '' !== (string) $unsanitized_postarr['post_name'] ) {
+				return $data;
+			}
+			$post_id           = ! empty( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
+			$slug              = sanitize_title( 'ticket-' . strtolower( wp_generate_password( 12, false, false ) ) );
+			$data['post_name'] = wp_unique_post_slug( $slug, $post_id, $data['post_status'], 'mep_events_attendees', 0 );
+			return $data;
 		}
 	}
 	if ( ! function_exists( 'mep_elementor_get_tax_term' ) ) {
@@ -6879,10 +7021,24 @@ die();
 		function mep_filter_public_related_events( $event_ids ) {
 			return array_filter( (array) $event_ids, static function ( $event_id ) {
 				$event_id = absint( $event_id );
-				return $event_id
-					&& 'mep_events' === get_post_type( $event_id )
-					&& 'publish' === get_post_status( $event_id )
-					&& ! post_password_required( $event_id );
+				if (
+					! $event_id
+					|| 'mep_events' !== get_post_type( $event_id )
+					|| 'publish' !== get_post_status( $event_id )
+					|| post_password_required( $event_id )
+				) {
+					return false;
+				}
+				if ( apply_filters( 'mep_hide_expired_related_events', true, $event_id ) ) {
+					$no_date = get_post_meta( $event_id, 'mep_event_no_date', true );
+					if ( 'yes' !== $no_date && class_exists( 'MPWEM_Functions' ) ) {
+						$upcoming_dates = MPWEM_Functions::get_dates( $event_id );
+						if ( empty( $upcoming_dates ) ) {
+							return false;
+						}
+					}
+				}
+				return true;
 			} );
 		}
 	}
@@ -7239,7 +7395,7 @@ function mep_change_date_status() {
     }
     if ( ! function_exists( 'mep_gq_ticket_total_sold' ) ) {
         function mep_gq_ticket_total_sold( $event_id, $date = '' ) {
-            //   echo $date;
+            $date = mep_event_date_query_value( $date );
             if ( $date ) {
                 $args = array(
                     'post_type'      => 'mep_events_attendees',
