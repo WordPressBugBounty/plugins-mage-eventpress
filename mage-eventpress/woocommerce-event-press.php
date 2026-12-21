@@ -3,7 +3,7 @@
 	 * Plugin Name: Event Booking Manager for WooCommerce
 	 * Plugin URI: http://mage-people.com
 	 * Description: A Complete Event Solution for WordPress by MagePeople..
-	 * Version: 5.7.18
+	 * Version: 5.7.20
 	 * Author: MagePeople Team
 	 * Author URI: http://www.mage-people.com/
 	 * Text Domain: mage-eventpress
@@ -32,7 +32,7 @@
 		define('MPWEM_PLUGIN_URL', plugins_url() . '/' . plugin_basename(dirname(__FILE__)));
 	}
 	if (!defined('MPWEM_PLUGIN_VERSION')) {
-		define('MPWEM_PLUGIN_VERSION', '5.7.18');
+		define('MPWEM_PLUGIN_VERSION', '5.7.20');
 	}
 
 	// Legacy Appsero tracking opt-in -> Appneck consent (so old opt-ins are not asked twice).
@@ -439,6 +439,9 @@ if ( ! function_exists( 'mep_is_shop_manager_eventpress_request' ) ) {
 				'wtbm_install_pdf_support',
 				'wtbm_install_wc_support',
 				'generate_attendee_pdf',
+				// Edit Attendee popup helpers (ticket types and dates of the chosen event).
+				'get_event_ticket_types',
+				'get_mep_attendee_event_datetimes',
 			);
 			return 0 === strpos( $action, 'mep_' ) || 0 === strpos( $action, 'mpwem_' ) || in_array( $action, $legacy_actions, true );
 		}
@@ -465,7 +468,10 @@ if ( ! function_exists( 'mep_is_shop_manager_eventpress_request' ) ) {
 			if ( ! is_string( $_GET['page'] ) ) {
 				return false;
 			}
-			if ( ! did_action( 'admin_menu' ) || ! function_exists( 'get_plugin_page_hookname' ) ) {
+			// Undecided until every page is registered. A "no" given while admin_menu is
+			// still running (another add_submenu_page() checking manage_options before this
+			// page exists) would otherwise be cached and deny the page for the whole request.
+			if ( ! did_action( 'admin_menu' ) || doing_action( 'admin_menu' ) || ! function_exists( 'get_plugin_page_hookname' ) ) {
 				return null;
 			}
 			global $_registered_pages;
