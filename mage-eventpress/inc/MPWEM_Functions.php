@@ -487,10 +487,24 @@
 			 * @return string[]
 			 */
 			public static function get_bookable_ticket_names( $post_id ) {
-				$names        = [];
+				$names = [];
+				foreach ( self::get_bookable_ticket_types( $post_id ) as $ticket_type ) {
+					$names[] = self::decode_ticket_name( $ticket_type['option_name_t'] );
+				}
+				return $names;
+			}
+			/**
+			 * The ticket type rows the event page offers, in configured order: not
+			 * switched off and not withheld by mpwem_ticket_permission.
+			 *
+			 * @param int $post_id Event post ID.
+			 * @return array[] Rows of mep_event_ticket_type with a non-empty name.
+			 */
+			private static function get_bookable_ticket_types( $post_id ) {
+				$types        = [];
 				$ticket_types = MPWEM_Global_Function::get_post_info( $post_id, 'mep_event_ticket_type', [] );
 				if ( ! is_array( $ticket_types ) ) {
-					return $names;
+					return $types;
 				}
 				foreach ( $ticket_types as $ticket_type ) {
 					if ( ! is_array( $ticket_type ) ) {
@@ -500,13 +514,55 @@
 					if ( 'yes' !== $enabled || ! apply_filters( 'mpwem_ticket_permission', true, $ticket_type ) ) {
 						continue;
 					}
-					$name = array_key_exists( 'option_name_t', $ticket_type ) ? $ticket_type['option_name_t'] : '';
-					$name = html_entity_decode( urldecode( $name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-					if ( $name ) {
-						$names[] = $name;
+					$name = array_key_exists( 'option_name_t', $ticket_type ) ? (string) $ticket_type['option_name_t'] : '';
+					if ( self::decode_ticket_name( $name ) ) {
+						$ticket_type['option_name_t'] = $name;
+						$types[]                      = $ticket_type;
 					}
 				}
-				return $names;
+				return $types;
+			}
+			/**
+			 * A ticket type name with URL and HTML encoding undone, for comparing names.
+			 *
+			 * @param mixed $name Ticket type name.
+			 * @return string
+			 */
+			private static function decode_ticket_name( $name ) {
+				return html_entity_decode( urldecode( (string) $name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			}
+			/**
+			 * The configured name of the bookable ticket type a posted name refers to, or ''.
+			 *
+			 * A posted name is matched after URL and HTML decoding, so "Early+Bird" refers to
+			 * "Early Bird". Callers must keep the name returned here, never the posted
+			 * spelling: the seat count, the cart hold and the attendee records look the
+			 * ticket type up by its configured name, and an encoded spelling matched none of
+			 * them, so it was booked with no seat limit at all.
+			 *
+			 * @param int    $post_id     Event post ID.
+			 * @param string $ticket_name Ticket name as posted.
+			 * @return string Configured option_name_t, or '' when no bookable type matches.
+			 */
+			public static function get_bookable_ticket_name( $post_id, $ticket_name ) {
+				$ticket_name = (string) $ticket_name;
+				if ( '' === $ticket_name ) {
+					return '';
+				}
+				$types = self::get_bookable_ticket_types( $post_id );
+				// The exact spelling first, so "A+B" and "A B" stay two ticket types.
+				foreach ( $types as $ticket_type ) {
+					if ( $ticket_type['option_name_t'] === $ticket_name ) {
+						return $ticket_type['option_name_t'];
+					}
+				}
+				$wanted = self::decode_ticket_name( $ticket_name );
+				foreach ( $types as $ticket_type ) {
+					if ( self::decode_ticket_name( $ticket_type['option_name_t'] ) === $wanted ) {
+						return $ticket_type['option_name_t'];
+					}
+				}
+				return '';
 			}
 			/**
 			 * A ticket type's Sale Starts or Sale Ends as 'Y-m-d H:i', or '' when it has none.
@@ -561,72 +617,102 @@
 			 * @return array|null
 			 */
 			public static function find_ticket_type( $event_id, $ticket_name ) {
-				$wanted       = html_entity_decode( urldecode( (string) $ticket_name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$ticket_name  = (string) $ticket_name;
+				$wanted       = self::decode_ticket_name( $ticket_name );
 				$ticket_types = MPWEM_Global_Function::get_post_info( $event_id, 'mep_event_ticket_type', [] );
+				$decoded      = null;
 				foreach ( is_array( $ticket_types ) ? $ticket_types : [] as $ticket_type ) {
 					$name = is_array( $ticket_type ) && isset( $ticket_type['option_name_t'] ) ? (string) $ticket_type['option_name_t'] : '';
-					if ( '' !== $name && html_entity_decode( urldecode( $name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) === $wanted ) {
+					if ( '' === $name ) {
+						continue;
+					}
+					// The exact spelling wins over a decoded one ("A+B" is not "A B").
+					if ( $name === $ticket_name ) {
 						return $ticket_type;
 					}
+					if ( is_null( $decoded ) && self::decode_ticket_name( $name ) === $wanted ) {
+						$decoded = $ticket_type;
+					}
 				}
-				return null;
+				return $decoded;
+			}
+			/**
+			 * The configured ticket type a cart line, booking row or attendee names, or null.
+			 *
+			 * Matched first the way the seat count always matched it (apostrophes stripped,
+			 * the last row wins when two share a name), so every name that resolved before
+			 * resolves to the same row; then after URL and HTML decoding, so an encoded
+			 * spelling such as "Early+Bird" still finds "Early Bird" and its seat limit.
+			 *
+			 * @param int    $event_id    Event post ID.
+			 * @param string $ticket_name Ticket name as stored on the cart line or posted.
+			 * @return array|null
+			 */
+			public static function resolve_ticket_type( $event_id, $ticket_name ) {
+				$lookup_name  = str_replace( "'", '', (string) $ticket_name );
+				$match        = null;
+				$ticket_types = get_post_meta( $event_id, 'mep_event_ticket_type', true );
+				if ( '' !== $lookup_name && is_array( $ticket_types ) ) {
+					foreach ( $ticket_types as $ticket_type ) {
+						$name = is_array( $ticket_type ) && isset( $ticket_type['option_name_t'] ) ? str_replace( "'", '', (string) $ticket_type['option_name_t'] ) : '';
+						if ( '' !== $name && $name === $lookup_name ) {
+							$match = $ticket_type;
+						}
+					}
+				}
+				if ( is_null( $match ) && '' !== (string) $ticket_name ) {
+					$match = self::find_ticket_type( $event_id, $ticket_name );
+				}
+				return is_array( $match ) ? $match : null;
+			}
+			/**
+			 * The configured name of the ticket type a name refers to, or the name unchanged
+			 * when no ticket type matches. Used to add up rows that spell one type differently.
+			 *
+			 * @param int    $event_id    Event post ID.
+			 * @param string $ticket_name Ticket name as stored on the cart line or posted.
+			 * @return string
+			 */
+			public static function canonical_ticket_name( $event_id, $ticket_name ) {
+				$ticket_type = self::resolve_ticket_type( $event_id, $ticket_name );
+				return $ticket_type ? (string) $ticket_type['option_name_t'] : (string) $ticket_name;
 			}
 			/**
 			 * Seats a single ticket type still has on a given date.
 			 *
+			 * A name that matches no configured ticket type has no seats: it used to return
+			 * null, which every caller reads as "unlimited", so an encoded spelling of a real
+			 * ticket type (posted as "Early+Bird") was sold past its capacity.
+			 *
 			 * @param int    $event_id    Event post ID.
 			 * @param string $ticket_name Ticket type name as stored on the booking.
 			 * @param string $event_date  Event date of the booking.
-			 * @return int|null Seats left, negative when already oversold, or null when the
-			 *                  ticket type cannot be resolved or is unlimited - in which
-			 *                  case nothing is blocked.
+			 * @return int|null Seats left, 0 or less when sold out or the ticket type does not
+			 *                  exist, or null when the ticket type has no seat limit (set
+			 *                  to unlimited, or no capacity entered) - nothing is blocked.
 			 */
 			public static function ticket_type_seats_left( $event_id, $ticket_name, $event_date ) {
-				// mep_get_ticket_type_info_by_name() strips apostrophes from the stored name
-				// before comparing, so the name being looked up has to be stripped as well.
-				$lookup_name = str_replace( "'", '', (string) $ticket_name );
-				if ( self::unlimited_tickets_enabled() && 'yes' === mep_get_ticket_type_info_by_name( $lookup_name, $event_id, 'option_qty_t_unlimited' ) ) {
+				$ticket_type = self::resolve_ticket_type( $event_id, $ticket_name );
+				if ( is_null( $ticket_type ) ) {
+					return 0;
+				}
+				if ( self::unlimited_tickets_enabled() && isset( $ticket_type['option_qty_t_unlimited'] ) && 'yes' === $ticket_type['option_qty_t_unlimited'] ) {
 					return null;
 				}
-				$capacity = mep_get_ticket_type_info_by_name( $lookup_name, $event_id, 'option_qty_t' );
+				$capacity = isset( $ticket_type['option_qty_t'] ) ? $ticket_type['option_qty_t'] : '';
 				if ( $capacity === '' || is_null( $capacity ) ) {
 					return null;
 				}
 				// Measure against the seat count this date really has, the same number the
 				// event page sold from (see get_ticket_capacity()).
 				if ( has_filter( 'mpwem_ticket_capacity' ) ) {
-					$capacity = (int) apply_filters( 'mpwem_ticket_capacity', (int) $capacity, (int) $event_id, self::ticket_type_row( $event_id, $lookup_name, $capacity ), (string) $event_date );
+					$capacity = (int) apply_filters( 'mpwem_ticket_capacity', (int) $capacity, (int) $event_id, $ticket_type, (string) $event_date );
 				}
-				$reserved = mep_get_ticket_type_info_by_name( $lookup_name, $event_id, 'option_rsv_t' );
-				$sold     = (int) mep_ticket_type_sold( $event_id, $ticket_name, $event_date );
+				$reserved = isset( $ticket_type['option_rsv_t'] ) ? $ticket_type['option_rsv_t'] : 0;
+				// Attendees are stored under the configured name (see get_bookable_ticket_name()).
+				$sold = (int) mep_ticket_type_sold( $event_id, (string) $ticket_type['option_name_t'], $event_date );
 
 				return (int) $capacity - ( $sold + (int) $reserved );
-			}
-			/**
-			 * The configured row of a ticket type, matched the way
-			 * mep_get_ticket_type_info_by_name() matches it: apostrophes stripped, and the
-			 * last row wins when two share a name.
-			 *
-			 * @param int    $event_id    Event post ID.
-			 * @param string $lookup_name Ticket type name without apostrophes.
-			 * @param mixed  $capacity    Capacity already resolved, used when no row matches.
-			 * @return array
-			 */
-			private static function ticket_type_row( $event_id, $lookup_name, $capacity ) {
-				$row          = array(
-					'option_name_t' => $lookup_name,
-					'option_qty_t'  => $capacity,
-				);
-				$ticket_types = get_post_meta( $event_id, 'mep_event_ticket_type', true );
-				if ( is_array( $ticket_types ) ) {
-					foreach ( $ticket_types as $ticket_type ) {
-						$name = is_array( $ticket_type ) && isset( $ticket_type['option_name_t'] ) ? str_replace( "'", '', (string) $ticket_type['option_name_t'] ) : '';
-						if ( '' !== $name && $name === $lookup_name ) {
-							$row = $ticket_type;
-						}
-					}
-				}
-				return $row;
 			}
 			/**
 			 * Seats the whole event still has on a given date, for Global Quantity events.
@@ -712,6 +798,8 @@
 					if ( '' === $name || $qty < 1 ) {
 						continue;
 					}
+					// Rows spelling one ticket type differently share its seats.
+					$name = self::canonical_ticket_name( $event_id, $name );
 					$date = isset( $row['event_date'] ) && '' !== (string) $row['event_date'] ? (string) $row['event_date'] : (string) $event_date;
 					$key  = $name . '|' . $date;
 					if ( ! isset( $requested[ $key ] ) ) {
@@ -851,6 +939,16 @@
 			public static function get_ticket_price_by_name( $ticket_name, $post_id, $ticket_types = [] ) {
 				$ticket_types = (is_array( $ticket_types ) && count( $ticket_types ) > 0) ? $ticket_types : MPWEM_Global_Function::get_post_info( $post_id, 'mep_event_ticket_type', [] );
 				$price        = 0;
+				// The exact spelling first: "A B" must not be charged the price of an "A+B"
+				// listed before it just because both decode to the same text.
+				if ( is_array( $ticket_types ) ) {
+					foreach ( $ticket_types as $ticket_type ) {
+						if ( is_array( $ticket_type ) && isset( $ticket_type['option_name_t'] ) && '' !== (string) $ticket_name && (string) $ticket_type['option_name_t'] === (string) $ticket_name ) {
+							$ticket_types = array( $ticket_type );
+							break;
+						}
+					}
+				}
 				$ticket_name = html_entity_decode( urldecode( $ticket_name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 				if ( is_array( $ticket_types ) && count( $ticket_types ) > 0 ) {
 					foreach ( $ticket_types as $ticket_type ) {
@@ -864,6 +962,62 @@
 					}
 				}
 				return MPWEM_Global_Function::get_wc_raw_price( $price );
+			}
+			/** An amount rounded to the shop's decimals, without binary float noise. */
+			public static function round_price( $amount ): float {
+				$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+				return round( (float) $amount, max( 2, (int) $decimals ) );
+			}
+			/**
+			 * The price one ticket was sold at, read from the order line.
+			 *
+			 * Checkout keeps the sold tickets on the line item as _event_ticket_info, so this
+			 * stays right after the event's price is edited. A ticket moved to another event
+			 * or date is still found by its name.
+			 *
+			 * @param int|WC_Order $order       Order or order id.
+			 * @param int          $event_id    Event of the ticket.
+			 * @param string       $ticket_type Ticket type name.
+			 * @param string       $event_date  Event date of the ticket.
+			 * @return float|null Null when the order does not hold one clear price.
+			 */
+			public static function get_order_ticket_price( $order, $event_id, $ticket_type, $event_date = '' ) {
+				if ( ! function_exists( 'wc_get_order' ) || '' === (string) $ticket_type ) {
+					return null;
+				}
+				$order = $order instanceof WC_Order ? $order : wc_get_order( $order );
+				if ( ! $order instanceof WC_Order ) {
+					return null;
+				}
+				$plain = static function ( $name ) {
+					return trim( html_entity_decode( urldecode( (string) $name ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				};
+				$time  = $event_date ? strtotime( (string) $event_date ) : false;
+				// Prices by how well the sold ticket matches: name spelling, event, date.
+				$found = array();
+				foreach ( $order->get_items() as $item ) {
+					$rows = $item->get_meta( '_event_ticket_info', true );
+					foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+						if ( ! is_array( $row ) || ! isset( $row['ticket_name'], $row['ticket_price'] ) || ! is_scalar( $row['ticket_name'] ) || ! is_numeric( $row['ticket_price'] ) || (int) ( $row['ticket_qty'] ?? 1 ) < 1 ) {
+							continue;
+						}
+						$exact = (string) $row['ticket_name'] === (string) $ticket_type;
+						if ( ! $exact && $plain( $row['ticket_name'] ) !== $plain( $ticket_type ) ) {
+							continue;
+						}
+						$score = $exact ? 1 : 0;
+						if ( (int) $item->get_meta( 'event_id', true ) === (int) $event_id ) {
+							$row_time = empty( $row['event_date'] ) ? false : strtotime( (string) $row['event_date'] );
+							$score   += false !== $time && $time === $row_time ? 4 : 2;
+						}
+						$found[ $score ][ (string) (float) $row['ticket_price'] ] = (float) $row['ticket_price'];
+					}
+				}
+				if ( ! $found ) {
+					return null;
+				}
+				$best = $found[ max( array_keys( $found ) ) ];
+				return 1 === count( $best ) ? reset( $best ) : null;
 			}
 			/**
 			 * Comparable form of an extra service name.
